@@ -1,0 +1,6 @@
+# Ignore local packages and compiler output.
+/dist/
+*.obj
+*.dll
+*.exe
+*.pdb

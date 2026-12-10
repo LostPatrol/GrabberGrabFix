@@ -12,10 +12,10 @@
 
 #include <MinHook.h>
 
-#include "GrabberBindings.h"
+#include "GrabberGrabFixBindings.h"
 
 namespace {
-namespace g = grabber;
+namespace g = GrabberGrabFix;
 
 // Stock UObject name and weak reference representations in the Steam x64 build.
 using Name = uint64_t;
@@ -107,7 +107,7 @@ void OpenLog() noexcept {
     const DWORD count = GetModuleFileNameW(module, path, MAX_PATH);
     if (!count || count >= MAX_PATH) return;
     auto* slash = std::wcsrchr(path, L'\\');
-    constexpr wchar_t filename[] = L"GrabberCaptureFix.log";
+    constexpr wchar_t filename[] = L"GrabberGrabFix.log";
     if (!slash || static_cast<size_t>(path + MAX_PATH - slash - 1) < _countof(filename)) return;
     std::memcpy(slash + 1, filename, sizeof(filename));
     logFile = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);

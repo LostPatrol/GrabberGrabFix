@@ -3,7 +3,7 @@
 
 #include <cstdio>
 
-#include "GrabberBindings.h"
+#include "GrabberGrabFixBindings.h"
 
 // Map the game image without executing or modifying it.
 int wmain(int argc, wchar_t** argv) {
@@ -31,18 +31,18 @@ int wmain(int argc, wchar_t** argv) {
     }
 
     MEMORY_BASIC_INFORMATION firstPage{};
-    grabber::pe::Image headers, image;
+    GrabberGrabFix::pe::Image headers, image;
     headers.base = view;
     if (VirtualQuery(view, &firstPage, sizeof(firstPage))) headers.size = firstPage.RegionSize;
     IMAGE_DOS_HEADER dos{};
     IMAGE_NT_HEADERS64 nt{};
     const char* failed = "invalid PE";
-    if (grabber::pe::read(headers, 0, dos) && dos.e_magic == IMAGE_DOS_SIGNATURE && dos.e_lfanew >= 0 &&
-        grabber::pe::read(headers, static_cast<size_t>(dos.e_lfanew), nt) &&
-        grabber::pe::openImage(view, nt.OptionalHeader.SizeOfImage, image)) {
-        failed = grabber::Validate(image, static_cast<uintptr_t>(nt.OptionalHeader.ImageBase));
+    if (GrabberGrabFix::pe::read(headers, 0, dos) && dos.e_magic == IMAGE_DOS_SIGNATURE && dos.e_lfanew >= 0 &&
+        GrabberGrabFix::pe::read(headers, static_cast<size_t>(dos.e_lfanew), nt) &&
+        GrabberGrabFix::pe::openImage(view, nt.OptionalHeader.SizeOfImage, image)) {
+        failed = GrabberGrabFix::Validate(image, static_cast<uintptr_t>(nt.OptionalHeader.ImageBase));
         if (failed) {
-            const char* relocatedFailure = grabber::Validate(image, reinterpret_cast<uintptr_t>(view));
+            const char* relocatedFailure = GrabberGrabFix::Validate(image, reinterpret_cast<uintptr_t>(view));
             if (!relocatedFailure) failed = nullptr;
         }
     }

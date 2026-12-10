@@ -1,15 +1,15 @@
-<!-- Scope and installation notes for the Grabber Capture Fix module. -->
-# Grabber Capture Fix
+<!-- Scope and installation notes for the Grabber Grab Fix module. -->
+# Grabber Grab Fix
 
 Fixes equipment hiding and player attachment during Mactera Grabber captures and releases in Deep Rock Galactic. Uses the original grab, object attachment, equipment and release routines. Built for Windows Steam build `27111607` with UE4SS Lite.
 
 ## Install
 
-1. Close the game and enable UE4SS in MintCat.
-2. Choose **Add Mod → Local**, select `GrabberCaptureFix-0.1.0.zip`, enable it, and save.
+1. Download the installable ZIP from the [latest GitHub release](https://github.com/LostPatrol/GrabberGrabFix/releases/latest) or build it from this checkout. Close the game and enable UE4SS in MintCat.
+2. Choose **Add Mod → Local**, select the ZIP, enable it, and save. If you already installed the mod under its previous name, replace that entry.
 3. Launch the game through MintCat.
 
-With a manual UE4SS Lite installation, extract `main.dll` to `FSD/Binaries/Win64/ue4ss/mods/GrabberCaptureFix/main.dll`. To uninstall, close the game and remove that DLL.
+With a manual UE4SS Lite installation, extract `main.dll` to `FSD/Binaries/Win64/ue4ss/mods/GrabberGrabFix/main.dll`. To uninstall, close the game and remove that DLL.
 
 For multiplayer, the host runs the authoritative release and incoming fire protections. Install on each player's game to apply the local equipment and observer-position fixes there. The log beside the DLL reports `hooks_active` or the first failed binding.
 

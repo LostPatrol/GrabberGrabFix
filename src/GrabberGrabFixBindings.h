@@ -3,7 +3,7 @@
 
 #include "GameBindingResolver.h"
 
-namespace grabber {
+namespace GrabberGrabFix {
 namespace pe = ewi::bindings;
 
 // Build 27111607 entry points. The profile checks code and calls before use.
@@ -169,4 +169,4 @@ inline const char* Validate(const pe::Image& image, uintptr_t pointerBase) noexc
     if (!Property(image, pointerBase, 0x050AC408, "UsingDelay", UsingDelay)) return "UsingDelay reflection";
     return nullptr;
 }
-} // namespace grabber
+} // namespace GrabberGrabFix

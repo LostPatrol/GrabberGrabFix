@@ -4,7 +4,7 @@ param(
     [string]$GameExe = 'D:/Steam/steamapps/common/Deep Rock Galactic/FSD/Binaries/Win64/FSD-Win64-Shipping.exe',
     [string]$MinHookRoot = (Join-Path $PSScriptRoot '../../EnemyWaveIndicator/third_party/MinHook'),
     [string]$BindingRoot = (Join-Path $PSScriptRoot '../../EnemyWaveIndicator/mods/EnemyWaveNativeProbe'),
-    [string]$BuildDirectory = (Join-Path $PSScriptRoot ('../../agent/codex/GrabberCaptureFix/build-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')))
+    [string]$BuildDirectory = (Join-Path $PSScriptRoot ('../../agent/codex/GrabberGrabFix/build-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff')))
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +53,7 @@ try {
         (Get-Content -LiteralPath $bindingLicense -Raw))
     Set-Content -LiteralPath $license -Value ($notices -join "`r`n`r`n") -Encoding utf8
     $dll = Join-Path $build 'main.dll'
-    $zip = Join-Path $dist "GrabberCaptureFix-$version.zip"
+    $zip = Join-Path $dist "GrabberGrabFix-$version.zip"
     Compress-Archive -LiteralPath @($dll, (Join-Path $project 'README.md'), $license) -DestinationPath $zip -Force
 
     [ordered]@{

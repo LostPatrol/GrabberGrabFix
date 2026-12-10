@@ -37,21 +37,21 @@ int wmain(int argc, wchar_t** argv) {
     IMAGE_DOS_HEADER dos{};
     IMAGE_NT_HEADERS64 nt{};
     const char* failed = "invalid PE";
+    const GrabberGrabFix::Profile* profile{};
     if (GrabberGrabFix::pe::read(headers, 0, dos) && dos.e_magic == IMAGE_DOS_SIGNATURE && dos.e_lfanew >= 0 &&
         GrabberGrabFix::pe::read(headers, static_cast<size_t>(dos.e_lfanew), nt) &&
         GrabberGrabFix::pe::openImage(view, nt.OptionalHeader.SizeOfImage, image)) {
-        failed = GrabberGrabFix::Validate(image, static_cast<uintptr_t>(nt.OptionalHeader.ImageBase));
-        if (failed) {
-            const char* relocatedFailure = GrabberGrabFix::Validate(image, reinterpret_cast<uintptr_t>(view));
-            if (!relocatedFailure) failed = nullptr;
+        profile = GrabberGrabFix::FindProfile(image, static_cast<uintptr_t>(nt.OptionalHeader.ImageBase), failed);
+        if (!profile) {
+            profile = GrabberGrabFix::FindProfile(image, reinterpret_cast<uintptr_t>(view), failed);
         }
     }
 
     UnmapViewOfFile(view);
-    if (failed) {
+    if (!profile) {
         std::fprintf(stderr, "binding_skipped %s\n", failed);
         return 1;
     }
-    std::puts("hook_compatible native_entries=pass call_relationships=pass reflected_fields=pass");
+    std::printf("hook_compatible profile=%s native_entries=pass call_relationships=pass reflected_fields=pass\n", profile->Build);
     return 0;
 }

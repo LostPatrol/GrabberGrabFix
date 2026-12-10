@@ -1,7 +1,7 @@
 <!-- Scope and installation notes for the Grabber Grab Fix module. -->
 # Grabber Grab Fix
 
-Fixes equipment hiding and player attachment during Mactera Grabber captures and releases in Deep Rock Galactic. Uses the original grab, object attachment, equipment and release routines. Built for Windows Steam build `27111607` with UE4SS Lite.
+Fixes equipment hiding and player attachment during Mactera Grabber captures and releases in Deep Rock Galactic. Uses the original grab, object attachment, equipment and release routines. Version `0.1.1` supports Windows Steam builds `27284476` and `27111607` with UE4SS Lite.
 
 ## Install
 

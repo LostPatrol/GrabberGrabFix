@@ -12,7 +12,8 @@ $project = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $project 'src/main.cpp'
 $verifier = Join-Path $PSScriptRoot 'VerifyBindings.cpp'
 $sourceRoot = Join-Path $project 'src'
-$version = '0.1.0'
+# Keep the installable ZIP and build receipt on the public release version.
+$version = '0.1.1'
 $game = (Resolve-Path -LiteralPath $GameExe).Path
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'

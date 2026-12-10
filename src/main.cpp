@@ -64,6 +64,8 @@ std::vector<CaptureHide> hides;
 // UE4SS Lite lifecycle and per-session diagnostics.
 HINSTANCE module{};
 const unsigned char* gameBase{};
+// The installed profile stays valid for callbacks already in flight at teardown.
+const g::Profile* binding{};
 std::atomic_bool active{false};
 HANDLE logFile = INVALID_HANDLE_VALUE;
 SRWLOCK logLock = SRWLOCK_INIT;
@@ -128,7 +130,7 @@ bool IsStockGrabber(const void* source) noexcept {
 
 // Return the active stock Grabbed state, when present.
 void* ActiveGrabbed(const void* player) noexcept {
-    auto* state = player ? Read<void*>(player, g::ActiveState) : nullptr;
+    auto* state = player ? Read<void*>(player, binding->Player.ActiveState) : nullptr;
     return state && Read<uint8_t>(state, g::StateId) == g::Grabbed ? state : nullptr;
 }
 
@@ -149,11 +151,11 @@ bool OnGrabSocket(const void* player, const void* source) noexcept {
 
 // Consume a pending pre-grab press and keep the stock held-button behavior.
 void CancelBufferedUse(void* player) noexcept {
-    if (Read<float>(player, g::UsingDelay) > 0.0f) {
-        Write(player, g::ConsumedPress, Read<uint32_t>(player, g::PressSequence));
+    if (Read<float>(player, binding->Player.UsingDelay) > 0.0f) {
+        Write(player, binding->Player.ConsumedPress, Read<uint32_t>(player, binding->Player.PressSequence));
     }
-    Write(player, g::UsingDelay, 0.0f);
-    Write(player, g::BufferedStop, uint8_t{0});
+    Write(player, binding->Player.UsingDelay, 0.0f);
+    Write(player, binding->Player.BufferedStop, uint8_t{0});
 }
 
 // Settle this capture once through the stock inventory show path.
@@ -166,14 +168,14 @@ void EndHide(void* state, bool keepUsePermission) noexcept {
     hides.erase(it);
 
     auto* player = Read<void*>(state, g::StateCharacter);
-    auto* inventory = player ? Read<void*>(player, g::PlayerInventory) : nullptr;
+    auto* inventory = player ? Read<void*>(player, binding->Player.Inventory) : nullptr;
     if (!inventory || Read<int32_t>(inventory, g::HideDepth) <= 0) return;
 
-    const auto* oldState = Read<void*>(player, g::ActiveState);
-    const auto oldPermission = Read<uint8_t>(player, g::CanUseItem);
+    const auto* oldState = Read<void*>(player, binding->Player.ActiveState);
+    const auto oldPermission = Read<uint8_t>(player, binding->Player.CanUseItem);
     popHidden(inventory, false);
-    if (keepUsePermission && Read<void*>(player, g::ActiveState) == oldState) {
-        Write(player, g::CanUseItem, oldPermission);
+    if (keepUsePermission && Read<void*>(player, binding->Player.ActiveState) == oldState) {
+        Write(player, binding->Player.CanUseItem, oldPermission);
     }
     Log("capture_hide_released depth=%d", Read<int32_t>(inventory, g::HideDepth));
 }
@@ -182,7 +184,7 @@ void EndHide(void* state, bool keepUsePermission) noexcept {
 void BeginHide(void* state, void* player, void* source) {
     if (!player || !IsStockGrabber(source) || ActiveGrabbed(player) != state ||
         GrabSource(state) != source || Read<void*>(source, g::GrabberTarget) != player) return;
-    auto* inventory = Read<void*>(player, g::PlayerInventory);
+    auto* inventory = Read<void*>(player, binding->Player.Inventory);
     if (!inventory) return;
 
     hides.erase(std::remove_if(hides.begin(), hides.end(), [](const CaptureHide& hide) {
@@ -249,7 +251,7 @@ void OnSource(void* state, void* source) {
     auto* released = detachIfLeftAttached ? resolveWeak(&releasingSource) : nullptr;
     if (released && !GrabSource(state) && Read<void*>(released, g::GrabberTarget) != player &&
         OnGrabSocket(player, released)) {
-        detachActor(player, gameBase + g::KeepWorld);
+        detachActor(player, gameBase + binding->Native.KeepWorld);
         Log("capture_released_leftover_attachment");
     }
 }
@@ -293,7 +295,7 @@ void OnNotifyEnd(void* notify, void* mesh, const void* animation) noexcept {
 
 // A replicated source must not disable a client whose player state already left the grab.
 void OnCanUse(void* player, bool allowed) noexcept {
-    if (active.load(std::memory_order_acquire) && _ReturnAddress() == gameBase + g::SourceUseCall + g::CallLength &&
+    if (active.load(std::memory_order_acquire) && _ReturnAddress() == gameBase + binding->Native.SourceUseCall + g::CallLength &&
         sourceCall && sourceCall->stock && sourceCall->player == player) {
         if (Read<uint8_t>(player, g::Role) != g::Authority && ActiveGrabbed(player) != sourceCall->state) return;
         if (!allowed) CancelBufferedUse(player);
@@ -305,9 +307,9 @@ void OnCanUse(void* player, bool allowed) noexcept {
 void OnLocation(void* player, const void* value, bool sweep, void* hit, uint8_t teleport) noexcept {
     if (active.load(std::memory_order_acquire)) {
         const auto* caller = static_cast<const unsigned char*>(_ReturnAddress());
-        if (caller == gameBase + g::SourceLocationCall + g::CallLength && sourceCall && sourceCall->stock &&
+        if (caller == gameBase + binding->Native.SourceLocationCall + g::CallLength && sourceCall && sourceCall->stock &&
             !MayWriteGrabTransform(player, sourceCall->state, sourceCall->source, false)) return;
-        if (caller == gameBase + g::TickLocationCall + g::CallLength) {
+        if (caller == gameBase + binding->Native.TickLocationCall + g::CallLength) {
             auto* state = ActiveGrabbed(player);
             if (!MayWriteGrabTransform(player, state, GrabSource(state), true)) return;
         }
@@ -317,7 +319,7 @@ void OnLocation(void* player, const void* value, bool sweep, void* hit, uint8_t 
 
 // Preserve stock rotation on the grab socket and regular replication elsewhere.
 void OnRotation(void* player, const void* value, bool sweep, void* hit, uint8_t teleport) noexcept {
-    if (active.load(std::memory_order_acquire) && _ReturnAddress() == gameBase + g::TickRotationCall + g::CallLength) {
+    if (active.load(std::memory_order_acquire) && _ReturnAddress() == gameBase + binding->Native.TickRotationCall + g::CallLength) {
         auto* state = ActiveGrabbed(player);
         if (!MayWriteGrabTransform(player, state, GrabSource(state), false)) return;
     }
@@ -352,7 +354,7 @@ bool QueueHook(uint32_t rva, Fn replacement, Fn& original) noexcept {
 
 // Intern only the exact stock asset names needed by the runtime filters.
 void BindNames() noexcept {
-    const auto makeName = reinterpret_cast<ConstructName>(gameBase + g::MakeName);
+    const auto makeName = reinterpret_cast<ConstructName>(gameBase + binding->Native.MakeName);
     constexpr int32_t addName = 1;
     makeName(&grabberClass.object, "ENE_Grabber_C", addName);
     makeName(&grabberClass.package, "/Game/Enemies/FlyingBug/Grabber/ENE_Grabber", addName);
@@ -374,7 +376,9 @@ void Install() noexcept {
     }
     gameBase = static_cast<const unsigned char*>(info.lpBaseOfDll);
     const auto pointerBase = reinterpret_cast<uintptr_t>(gameBase);
-    if (const char* failed = g::Validate(image, pointerBase)) {
+    const char* failed{};
+    binding = g::FindProfile(image, pointerBase, failed);
+    if (!binding) {
         Log("binding_skipped %s", failed);
         return;
     }
@@ -383,27 +387,27 @@ void Install() noexcept {
         return;
     }
 
-    pushHidden = reinterpret_cast<StateEvent>(gameBase + g::PushHidden);
-    popHidden = reinterpret_cast<SetFlag>(gameBase + g::PopHidden);
-    assignWeak = reinterpret_cast<AssignWeak>(gameBase + g::MakeWeak);
-    resolveWeak = reinterpret_cast<GetWeak>(gameBase + g::ResolveWeak);
-    detachActor = reinterpret_cast<DetachActor>(gameBase + g::Detach);
+    pushHidden = reinterpret_cast<StateEvent>(gameBase + binding->Native.PushHidden);
+    popHidden = reinterpret_cast<SetFlag>(gameBase + binding->Native.PopHidden);
+    assignWeak = reinterpret_cast<AssignWeak>(gameBase + binding->Native.MakeWeak);
+    resolveWeak = reinterpret_cast<GetWeak>(gameBase + binding->Native.ResolveWeak);
+    detachActor = reinterpret_cast<DetachActor>(gameBase + binding->Native.Detach);
     BindNames();
 
-    if (!QueueHook(g::SetGrabSource, &OnSource, originalSource) ||
-        !QueueHook(g::Enter, static_cast<StateEvent>(&OnEnter), originalEnter) ||
-        !QueueHook(g::Exit, static_cast<StateEvent>(&OnExit), originalExit) ||
-        !QueueHook(g::NotifyBegin, static_cast<NotifyBeginEvent>(&OnNotifyBegin), originalNotifyBegin) ||
-        !QueueHook(g::NotifyEnd, static_cast<NotifyEndEvent>(&OnNotifyEnd), originalNotifyEnd) ||
-        !QueueHook(g::SetCanUse, static_cast<SetFlag>(&OnCanUse), originalCanUse) ||
-        !QueueHook(g::RelativeLocation, static_cast<SetRelative>(&OnLocation), originalLocation) ||
-        !QueueHook(g::RelativeRotation, static_cast<SetRelative>(&OnRotation), originalRotation) ||
-        !QueueHook(g::ServerStartUsing, static_cast<SetFlag>(&OnServerStart), originalServerStart)) {
+    if (!QueueHook(binding->Native.SetGrabSource, &OnSource, originalSource) ||
+        !QueueHook(binding->Native.Enter, static_cast<StateEvent>(&OnEnter), originalEnter) ||
+        !QueueHook(binding->Native.Exit, static_cast<StateEvent>(&OnExit), originalExit) ||
+        !QueueHook(binding->Native.NotifyBegin, static_cast<NotifyBeginEvent>(&OnNotifyBegin), originalNotifyBegin) ||
+        !QueueHook(binding->Native.NotifyEnd, static_cast<NotifyEndEvent>(&OnNotifyEnd), originalNotifyEnd) ||
+        !QueueHook(binding->Native.SetCanUse, static_cast<SetFlag>(&OnCanUse), originalCanUse) ||
+        !QueueHook(binding->Native.RelativeLocation, static_cast<SetRelative>(&OnLocation), originalLocation) ||
+        !QueueHook(binding->Native.RelativeRotation, static_cast<SetRelative>(&OnRotation), originalRotation) ||
+        !QueueHook(binding->Native.ServerStartUsing, static_cast<SetFlag>(&OnServerStart), originalServerStart)) {
         MH_Uninitialize();
         return;
     }
-    if (const char* failed = g::Validate(image, pointerBase)) {
-        Log("binding_skipped_preinstall %s", failed);
+    if (const char* revalidation = g::Validate(image, pointerBase, *binding)) {
+        Log("binding_skipped_preinstall %s", revalidation);
         MH_Uninitialize();
         return;
     }
@@ -422,7 +426,7 @@ void Install() noexcept {
         return;
     }
     active.store(true, std::memory_order_release);
-    Log("hooks_active profile=27111607");
+    Log("hooks_active profile=%s", binding->Build);
 }
 } // namespace
 

@@ -7,4 +7,4 @@ Install PowerShell 7, x64 MSVC, and the Windows SDK. Place the [Enemy Wave Indic
 pwsh -File .\scripts\Build.ps1 -GameExe '<path to FSD-Win64-Shipping.exe>'
 ```
 
-Use a locally installed Windows Steam executable from build `27111607`. The script inspects it offline and writes the installation ZIP to `dist/`. The repository and installation ZIP contain no game files.
+Use a locally installed Windows Steam executable from build `27284476` or `27111607`. The script inspects it offline and writes the installation ZIP to `dist/`. The repository and installation ZIP contain no game files.
